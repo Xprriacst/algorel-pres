@@ -518,4 +518,14 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => console.log(`Atelier prêt sur http://localhost:${PORT}  (animateur : /admin)`));
 
+// Arrêt propre (docker stop, redéploiement) : on coupe les flux SSE puis on ferme la base.
+function shutdown() {
+  for (const set of listeners.values()) for (const res of set) res.end();
+  server.close(() => { db.close(); process.exit(0); });
+  server.closeAllConnections();
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
 module.exports = server;

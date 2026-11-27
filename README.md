@@ -6,7 +6,7 @@ Application de Clareo Solutions pour la séquence de priorisation des ateliers (
 
 | Écran | Adresse | Pour qui |
 |---|---|---|
-| Téléphone | `https://atelier.polaris-ai.fr/CODE` (via le QR code) | Participants |
+| Téléphone | `https://atelier.srv2103810.hstgr.cloud/CODE` (via le QR code) | Participants |
 | Grand écran | `/ecran/CODE` (lien « Ouvrir le grand écran » depuis l'espace animateur) | Projecteur / TV |
 | Animateur | `/admin` | Nous deux |
 
@@ -40,22 +40,22 @@ ADMIN_KEY=ma-cle npm start      # http://localhost:3000/admin?key=ma-cle
 npm test                        # tests du calcul des résultats
 ```
 
-## Déployer sur le VPS (Docker)
+## Déploiement (VPS Hostinger, Docker + Nginx)
+
+En ligne sur `https://atelier.srv2103810.hstgr.cloud`.
+
+- Code dans `/docker/atelier` sur le VPS, conteneur `atelier-priorisation`, écoute sur `127.0.0.1:3010`.
+- Nginx : `/etc/nginx/sites-available/atelier` (mise en tampon désactivée pour le temps réel), certificat Let's Encrypt renouvelé par certbot.
+- Clé animateur et adresse publique : `/docker/atelier/.env` (`ADMIN_KEY`, `PUBLIC_URL`).
+
+Mettre à jour après une modification :
 
 ```bash
-git clone <dépôt> atelier && cd atelier
-cp .env.example .env            # renseigner ADMIN_KEY et PUBLIC_URL
-docker compose up -d --build
+rsync -az --delete --exclude .git --exclude node_modules --exclude data --exclude captures --exclude .env \
+  -e "ssh -i ~/.ssh/id_ed25519_hostinger" ./ root@2.24.51.10:/docker/atelier/
+ssh -i ~/.ssh/id_ed25519_hostinger root@2.24.51.10 'cd /docker/atelier && docker compose up -d --build'
 ```
 
-L'application écoute sur `127.0.0.1:3010`. Ajoutez le sous-domaine `atelier.polaris-ai.fr` (enregistrement DNS A vers le VPS) au reverse proxy déjà en place pour n8n. Avec Caddy :
+Les séances survivent au redémarrage (arrêt propre, base SQLite dans `/docker/atelier/data`).
 
-```
-atelier.polaris-ai.fr {
-  reverse_proxy 127.0.0.1:3010
-}
-```
-
-Avec Traefik, mettez des labels équivalents sur le service. Avec Nginx, désactivez la mise en tampon pour `/api/s/*/events` (l'application envoie déjà `X-Accel-Buffering: no`).
-
-Sauvegarde : le dossier `data/` contient tout.
+Sauvegarde : chaque nuit à 3 h 17, `/usr/local/bin/atelier-backup` copie la base dans `/root/backups/atelier` (30 jours conservés). Ces copies restent sur le VPS : après chaque atelier, téléchargez aussi l'export JSON depuis l'espace animateur.
