@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic IA · Rejoindre</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/base.css">
+<style>
+  main { max-width: 420px; margin: 0 auto; padding: 18vh 20px 40px; }
+  h1 { font-family: var(--serif); font-weight: 500; font-size: 34px; color: var(--teal-deep); margin: 16px 0 10px; }
+  p { color: var(--ink-2); line-height: 1.5; }
+  form { display: flex; gap: 10px; margin-top: 24px; }
+  input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 22px; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+  <h1>Rejoindre une séance</h1>
+  <p>Saisissez le code de quatre lettres affiché au grand écran.</p>
+  <form onsubmit="event.preventDefault(); const c = this.code.value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) location.href = '/' + c;">
+    <input name="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Code de la séance">
+    <button class="btn btn-primary">Rejoindre</button>
+  </form>
+</main>
+</body>
+</html>

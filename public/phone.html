@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F7F5">
+<title>Diagnostic IA · Priorisation</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+<div class="conn" id="conn">Connexion en cours…</div>
+
+<main id="loading" class="center-msg"><div class="spinner"></div></main>
+
+<main id="notfound" class="center-msg" hidden>
+  <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+  <h1 class="serif">Séance introuvable</h1>
+  <p class="muted">Vérifiez le code affiché au grand écran, ou scannez à nouveau le QR code.</p>
+</main>
+
+<!-- Inscription -->
+<main id="join" class="page" hidden>
+  <header class="join-head">
+    <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+    <h1 class="serif">Diagnostic IA<br>des adhérents</h1>
+    <p class="lead">Priorisons ensemble les cas d'usage de l'IA pour votre métier.</p>
+  </header>
+  <form id="join-form" class="join-form" autocomplete="off">
+    <label class="field">
+      <span>Votre prénom</span>
+      <input id="join-name" name="name" maxlength="30" autocapitalize="words" enterkeyhint="next" placeholder="Prénom" required>
+    </label>
+    <fieldset class="field">
+      <legend>Taille de votre entreprise</legend>
+      <div class="profile-grid" id="join-profiles"></div>
+    </fieldset>
+    <button class="btn btn-primary btn-block" id="join-btn" type="submit" disabled>Rejoindre la séance</button>
+    <p class="fineprint">Aucun compte ni donnée sensible : un prénom, une taille d'entreprise et vos choix.</p>
+  </form>
+</main>
+
+<!-- Séance -->
+<main id="main" class="page" hidden>
+  <header class="topbar">
+    <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+    <button class="me-chip" id="me-chip" type="button"></button>
+  </header>
+
+  <section id="phase-card" class="phase-card"></section>
+
+  <section id="top3" class="top3" hidden>
+    <div class="top3-head">
+      <h2 class="serif">Vos 3 priorités</h2>
+      <p class="hint" id="top3-hint"></p>
+    </div>
+    <ol class="slots" id="slots"></ol>
+  </section>
+
+  <section id="my-recap" class="recap" hidden></section>
+  <section id="final" class="final" hidden></section>
+
+  <section class="cases-wrap" id="cases-wrap">
+    <div class="cases-head">
+      <h2 class="serif" id="cases-title">Les cas d'usage</h2>
+      <button class="link" type="button" id="levels-link">Les niveaux</button>
+    </div>
+    <div class="cases" id="cases"></div>
+    <p class="fineprint center">Niveaux estimatifs, à affiner selon le contexte de chaque entreprise.</p>
+  </section>
+
+  <div class="bottom-bar" id="bottom-bar">
+    <div class="progress" id="progress"></div>
+    <button class="btn btn-ghost btn-small" type="button" id="propose-btn">＋ Proposer un cas</button>
+  </div>
+</main>
+
+<!-- Feuilles -->
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+
+<section class="sheet" id="sheet-propose" hidden>
+  <div class="grabber"></div>
+  <h2 class="serif">Proposer un cas d'usage</h2>
+  <p class="muted">Votre proposition rejoint la liste commune, visible par tous.</p>
+  <form id="propose-form">
+    <label class="field"><span>Titre</span><input id="pr-title" maxlength="60" placeholder="Ex. : Relance des devis" required></label>
+    <label class="field"><span>Ce que ferait l'IA, en une phrase</span><textarea id="pr-desc" maxlength="200" rows="3" placeholder="Ex. : L'IA relance les devis non signés et prévient le commercial."></textarea></label>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" type="button" data-close>Annuler</button>
+      <button class="btn btn-primary" type="submit">Proposer</button>
+    </div>
+  </form>
+</section>
+
+<section class="sheet" id="sheet-me" hidden>
+  <div class="grabber"></div>
+  <h2 class="serif">Vos informations</h2>
+  <form id="me-form">
+    <label class="field"><span>Votre prénom</span><input id="me-name" maxlength="30"></label>
+    <fieldset class="field"><legend>Taille de votre entreprise</legend><div class="profile-grid" id="me-profiles"></div></fieldset>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" type="button" data-close>Annuler</button>
+      <button class="btn btn-primary" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</section>
+
+<section class="sheet" id="sheet-levels" hidden>
+  <div class="grabber"></div>
+  <h2 class="serif">Les niveaux de solution</h2>
+  <div id="levels-list" class="levels-list"></div>
+  <p class="fineprint">Ces niveaux sont estimatifs : ils donnent un ordre de grandeur de l'effort, à affiner selon le contexte de chaque entreprise.</p>
+  <div class="sheet-actions"><button class="btn btn-primary btn-block" type="button" data-close>Compris</button></div>
+</section>
+
+<script src="/common.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic IA · Animateur</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="conn" id="conn">Reconnexion…</div>
+
+<main id="login" class="login" hidden>
+  <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+  <h1 class="serif">Espace animateur</h1>
+  <form id="login-form"><input id="login-key" type="password" placeholder="Clé animateur" autocomplete="current-password"><button class="btn btn-primary">Entrer</button></form>
+  <p class="err" id="login-err"></p>
+</main>
+
+<div id="app" hidden>
+  <header class="a-head">
+    <div class="a-brand"><p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p><span class="a-role">Animateur</span></div>
+    <div class="a-session">
+      <select id="session-select" aria-label="Séance"></select>
+      <button class="btn btn-ghost btn-sm" id="new-session">＋ Nouvelle séance</button>
+    </div>
+    <div class="a-links" id="a-links"></div>
+  </header>
+
+  <section class="empty-state" id="no-session" hidden>
+    <h1 class="serif">Aucune séance</h1>
+    <p>Créez une première séance : elle reprend les 8 cas d'usage de départ, modifiables ensuite.</p>
+    <button class="btn btn-primary" id="first-session">Créer une séance</button>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="pilot" class="on">Pilotage</button>
+    <button data-tab="cases">Cas d'usage</button>
+    <button data-tab="people">Participants et votes</button>
+    <button data-tab="export">Export et réglages</button>
+  </nav>
+
+  <!-- Pilotage -->
+  <section class="tab" id="tab-pilot">
+    <div class="grid-2">
+      <div class="panel">
+        <div class="phase-steps" id="phase-steps"></div>
+        <div id="phase-actions" class="phase-actions"></div>
+        <div id="reveal-steps" class="reveal-steps"></div>
+      </div>
+      <div class="panel">
+        <h2>Avancement</h2>
+        <div class="stats" id="stats"></div>
+        <ul class="mini-people" id="mini-people"></ul>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Propositions des participants</h2>
+        <p class="help">Elles sont visibles par tous dès leur saisie. Qualifiez leur niveau, fusionnez les doublons ou retirez-les : les votes suivent la fusion.</p>
+        <div id="proposals"></div>
+      </div>
+      <div class="panel">
+        <h2>Aperçu des résultats <span class="tag">visible par vous seuls</span></h2>
+        <div id="preview"></div>
+      </div>
+    </div>
+    <div class="panel rehearsal">
+      <h2>Répétition</h2>
+      <p class="help">Des participants simulés rejoignent la séance et votent comme de vrais téléphones. Ils sont marqués « simulé » et se retirent d'un clic.</p>
+      <div class="row-actions">
+        <label class="inline">Nombre <input type="number" id="sim-count" value="4" min="1" max="300"></label>
+        <button class="btn btn-ghost btn-sm" data-sim="join">Faire arriver les participants</button>
+        <button class="btn btn-ghost btn-sm" data-sim="vote">Faire voter les simulés</button>
+        <button class="btn btn-ghost btn-sm" data-sim="propose">Simuler une proposition</button>
+        <button class="btn btn-danger btn-sm" data-sim="clear">Retirer les simulés</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cas d'usage -->
+  <section class="tab" id="tab-cases" hidden>
+    <div class="panel">
+      <h2>Cas d'usage de la séance</h2>
+      <p class="help">Les modifications sont enregistrées dès que vous quittez un champ, et apparaissent aussitôt sur les téléphones.</p>
+      <div id="case-editor" class="case-editor"></div>
+      <button class="btn btn-ghost btn-sm" id="add-case">＋ Ajouter un cas</button>
+    </div>
+    <div class="panel">
+      <h2>Importer des cas (questionnaire)</h2>
+      <p class="help">Une ligne par cas : <code>Titre | Ce que fait l'IA | N2</code>. Le niveau est facultatif.</p>
+      <textarea id="import-text" rows="5" placeholder="Relance des devis | L'IA relance les devis non signés | N3"></textarea>
+      <button class="btn btn-ghost btn-sm" id="import-btn">Importer</button>
+    </div>
+  </section>
+
+  <!-- Participants -->
+  <section class="tab" id="tab-people" hidden>
+    <div class="panel">
+      <h2>Saisir un vote à la place d'un participant</h2>
+      <form id="proxy-form" class="proxy-form">
+        <input id="px-name" placeholder="Prénom" maxlength="30" required>
+        <select id="px-profile"></select>
+        <select id="px-1" class="px-choice"></select>
+        <select id="px-2" class="px-choice"></select>
+        <select id="px-3" class="px-choice"></select>
+        <button class="btn btn-primary btn-sm">Enregistrer</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Participants</h2>
+      <div id="people-table"></div>
+    </div>
+  </section>
+
+  <!-- Export -->
+  <section class="tab" id="tab-export" hidden>
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Exporter les résultats</h2>
+        <p class="help">Pour la synthèse : le CSV s'ouvre directement dans Excel (séparateur point-virgule).</p>
+        <div class="export-links" id="export-links"></div>
+      </div>
+      <div class="panel">
+        <h2>Séance</h2>
+        <label class="field-a">Nom affiché <input id="set-name" maxlength="80"></label>
+        <h3>Profils (taille d'entreprise)</h3>
+        <div id="set-profiles"></div>
+        <button class="btn btn-ghost btn-sm" id="save-settings">Enregistrer les réglages</button>
+      </div>
+    </div>
+    <div class="panel danger-zone">
+      <h2>Rejouer ou supprimer</h2>
+      <p class="help">Réinitialiser efface participants, votes et propositions, et revient à l'accueil. Les cas d'usage préparés sont conservés.</p>
+      <label class="inline"><input type="checkbox" id="keep-proposals"> Conserver les propositions qualifiées</label>
+      <div class="row-actions">
+        <button class="btn btn-danger btn-sm" id="reset">Réinitialiser la séance</button>
+        <button class="btn btn-danger btn-sm" id="delete-session">Supprimer la séance</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/common.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

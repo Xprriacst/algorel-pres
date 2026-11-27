@@ -1,0 +1,12 @@
+services:
+  atelier:
+    build: .
+    container_name: atelier-priorisation
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3010:3000"   # exposé seulement en local : le reverse proxy fait le HTTPS
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:?Définissez ADMIN_KEY dans le fichier .env}
+      PUBLIC_URL: ${PUBLIC_URL:-https://atelier.polaris-ai.fr}
+    volumes:
+      - ./data:/data

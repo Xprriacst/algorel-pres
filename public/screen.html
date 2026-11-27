@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic IA · Grand écran</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/screen.css">
+</head>
+<body>
+<div class="conn" id="conn">Reconnexion…</div>
+<div class="stage" id="stage">
+  <header class="s-head">
+    <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
+    <p class="s-title" id="s-title">Diagnostic IA des adhérents</p>
+  </header>
+
+  <!-- Accueil -->
+  <section class="view" id="v-lobby">
+    <div class="lobby-left">
+      <p class="eyebrow">Séance de priorisation</p>
+      <h1 class="serif">Rejoignez la séance<br>depuis votre téléphone</h1>
+      <div class="qr-card">
+        <img id="qr" alt="QR code de la séance">
+      </div>
+      <p class="url" id="url"></p>
+    </div>
+    <div class="lobby-right">
+      <div class="count"><span id="count-n">0</span><span id="count-l">participant</span></div>
+      <ul class="people" id="people"></ul>
+      <p class="waiting" id="waiting">Les prénoms apparaîtront ici au fil des arrivées.</p>
+    </div>
+  </section>
+
+  <!-- Vote -->
+  <section class="view" id="v-voting">
+    <div class="vote-head">
+      <p class="eyebrow">Vote en cours</p>
+      <h1 class="serif">Quelles sont vos trois priorités<br>pour une entreprise comme la vôtre ?</h1>
+    </div>
+    <div class="vote-progress">
+      <div class="bar"><span id="vote-bar"></span></div>
+      <p><strong id="vote-n">0</strong> sur <span id="vote-total">0</span> ont voté</p>
+    </div>
+    <ul class="voters" id="voters"></ul>
+    <div class="mini-qr"><img id="qr2" alt=""><span id="url2"></span></div>
+  </section>
+
+  <!-- Révélation -->
+  <section class="view" id="v-reveal">
+    <div class="rv" id="rv-intro">
+      <p class="eyebrow">Le vote est clos</p>
+      <h1 class="serif big" id="intro-line"></h1>
+      <p class="intro-sub" id="intro-sub"></p>
+    </div>
+
+    <div class="rv" id="rv-matrix">
+      <div class="rv-head">
+        <p class="eyebrow" id="matrix-eyebrow">Les priorités, profil par profil</p>
+        <h1 class="serif" id="matrix-title"></h1>
+      </div>
+      <div class="matrix" id="matrix"></div>
+      <div class="consensus-note" id="consensus-note"></div>
+    </div>
+
+    <div class="rv" id="rv-ranking">
+      <div class="rv-head">
+        <p class="eyebrow">Classement général</p>
+        <h1 class="serif">Toutes tailles d'entreprise confondues</h1>
+      </div>
+      <ol class="ranking" id="ranking"></ol>
+      <p class="legend-line">1er choix = 3 points · 2e choix = 2 points · 3e choix = 1 point</p>
+    </div>
+  </section>
+
+  <footer class="s-foot">
+    <div class="levels" id="levels"></div>
+    <p class="estim">Niveaux de solution estimatifs</p>
+  </footer>
+</div>
+<script src="/common.js"></script>
+<script src="/screen.js"></script>
+</body>
+</html>
