@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formation · Écran formateur</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/formation.css">
+<link rel="stylesheet" href="/formateur.css">
+</head>
+<body>
+<div class="conn" id="conn">Reconnexion…</div>
+
+<main id="login" class="gate" hidden>
+  <p class="brand"><b>Clareo Solutions</b></p>
+  <h1 class="serif">Espace formateur</h1>
+  <form id="login-form"><input id="login-key" type="password" placeholder="Clé formateur" aria-label="Clé formateur" autocomplete="current-password"><button class="btn btn-primary">Entrer</button></form>
+  <p class="err" id="login-err" role="alert"></p>
+</main>
+
+<main id="home" class="gate wide" hidden>
+  <p class="brand"><b>Clareo Solutions</b></p>
+  <h1 class="serif">Vos formations</h1>
+  <form id="new-form"><input id="new-name" maxlength="80" placeholder="Ex. : Formation IA, groupe du 14 janvier" aria-label="Nom de la formation" required><button class="btn btn-primary">Créer</button></form>
+  <ul id="home-list"></ul>
+</main>
+
+<div id="app" hidden>
+  <header class="bar">
+    <a class="bar-name" href="/formateur?liste" id="bar-name" title="Toutes les formations"></a>
+    <nav class="tabs" id="tabs" aria-label="Déroulé de la formation"></nav>
+    <button class="btn btn-ghost bar-btn" id="prep-btn" type="button">Préparer</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="arrivals" aria-live="polite"></div>
+
+<script src="/common.js"></script>
+<script src="/formateur.js"></script>
+</body>
+</html>

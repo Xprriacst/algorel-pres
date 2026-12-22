@@ -6,6 +6,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const QRCode = require('qrcode');
 const L = require('./lib/logic');
+const createFormationApi = require('./lib/formation-api');
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_KEY = process.env.ADMIN_KEY || 'clareo-dev';
@@ -143,11 +144,40 @@ function fakeBallot(s, p) {
   return weights.sort((a, b) => b.w - a.w).slice(0, L.MAX_CHOICES).map((x) => x.id);
 }
 
+// ---------- Formation ----------
+function openStream(req, res, s, onClose) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.write(`retry: 2000\ndata: ${s.version}\n\n`);
+  if (!listeners.has(s.code)) listeners.set(s.code, new Set());
+  listeners.get(s.code).add(res);
+  req.on('close', () => { listeners.get(s.code)?.delete(res); onClose?.(); });
+}
+async function qrSvg(req, res, s) {
+  const svg = await QRCode.toString(`${baseUrl(req)}/${s.code}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B3C49', light: '#00000000' } });
+  return send(res, 200, svg, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
+}
+function removeSession(code) {
+  sessions.delete(code);
+  qDelete.run(code);
+  broadcast(code, -1);
+}
+const formation = createFormationApi({
+  sessions, commit, broadcastSoon, send, fail, newCode, baseUrl, isAdmin, qrSvg, openStream, removeSession, schedule, cancelTimers, fakeNames: FAKE_NAMES, csvRows: (rows) => csvRows(rows),
+});
+
 // ---------- Routes ----------
 async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
   const method = req.method;
   const body = ['POST', 'PUT', 'DELETE'].includes(method) ? await readBody(req) : {};
+
+  if (parts[1] === 'formateur') return formation.trainer(req, res, url, parts, body);
+  if (parts[1] === 'f') return formation.learner(req, res, url, parts, body);
 
   // ----- Administration -----
   if (parts[1] === 'admin') {
@@ -155,13 +185,14 @@ async function handleApi(req, res, url) {
 
     if (parts[2] === 'sessions' && parts.length === 3) {
       if (method === 'GET') {
-        const list = [...sessions.values()]
+        const list = [...sessions.values()].filter((s) => s.kind !== 'formation')
           .map((s) => ({ code: s.code, name: s.name, createdAt: s.createdAt, phase: s.phase, participants: s.participants.length }))
           .sort((a, b) => b.createdAt - a.createdAt);
         return send(res, 200, list);
       }
       if (method === 'POST') {
-        const src = body.copyFrom && sessions.get(body.copyFrom);
+        const found = body.copyFrom && sessions.get(body.copyFrom);
+        const src = found && found.kind !== 'formation' ? found : null;
         const s = L.newSession({
           code: newCode(),
           name: body.name,
@@ -175,7 +206,7 @@ async function handleApi(req, res, url) {
     }
 
     const s = sessions.get(parts[3]);
-    if (parts[2] !== 's' || !s) return fail(res, 404, 'Séance introuvable');
+    if (parts[2] !== 's' || !s || s.kind === 'formation') return fail(res, 404, 'Séance introuvable');
     const action = parts.slice(4).join('/');
 
     if (method === 'GET' && action === '') return send(res, 200, L.adminState(s));
@@ -379,29 +410,14 @@ async function handleApi(req, res, url) {
   // ----- Public : participant et grand écran -----
   if (parts[1] === 's' && parts[2]) {
     const s = sessions.get(parts[2].toUpperCase());
-    if (!s) return fail(res, 404, 'Séance introuvable');
+    if (!s || s.kind === 'formation') return fail(res, 404, 'Séance introuvable');
     const action = parts.slice(3).join('/');
 
     if (method === 'GET' && action === 'state') return send(res, 200, L.publicState(s, { light: url.searchParams.get('view') === 'phone' }));
 
-    if (method === 'GET' && action === 'events') {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-store',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      });
-      res.write(`retry: 2000\ndata: ${s.version}\n\n`);
-      if (!listeners.has(s.code)) listeners.set(s.code, new Set());
-      listeners.get(s.code).add(res);
-      req.on('close', () => listeners.get(s.code)?.delete(res));
-      return undefined;
-    }
+    if (method === 'GET' && action === 'events') return openStream(req, res, s);
 
-    if (method === 'GET' && action === 'qr.svg') {
-      const svg = await QRCode.toString(`${baseUrl(req)}/${s.code}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B3C49', light: '#00000000' } });
-      return send(res, 200, svg, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
-    }
+    if (method === 'GET' && action === 'qr.svg') return qrSvg(req, res, s);
 
     if (method === 'GET' && action === 'link') return send(res, 200, { url: `${baseUrl(req)}/${s.code}` });
 
@@ -508,7 +524,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' ) return serveFile(res, 'index.html');
     if (p === '/admin' || p === '/admin/') return serveFile(res, 'admin.html');
     if (/^\/ecran\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, 'screen.html');
-    if (/^\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, 'phone.html');
+    if (p === '/formateur' || p === '/formateur/') return serveFile(res, 'formateur.html');
+    if (/^\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, sessions.get(p.slice(1, 5).toUpperCase())?.kind === 'formation' ? 'apprenant.html' : 'phone.html');
     return serveFile(res, p.slice(1));
   } catch (err) {
     console.error(err);

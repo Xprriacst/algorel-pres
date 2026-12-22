@@ -1,3 +1,30 @@
+# Animer une formation ou un atelier en direct
+
+Deux outils sur le même serveur :
+- **Formation** (`/formateur`) : quiz, exercices de prompt et classement, dans une seule interface à onglets.
+- **Priorisation** (`/admin`) : vote sur les cas d'usage, décrit plus bas.
+
+## Formation
+
+| Écran | Adresse | Pour qui |
+|---|---|---|
+| Formateur, projeté | `/formateur` | Nous : les onglets suivent le déroulé |
+| Apprenant | `/CODE` (QR code de l'onglet Accueil) | Téléphone ou ordinateur |
+
+1. Créez une formation, puis ouvrez « Préparer » **avant de projeter** : cette page montre les bonnes réponses. Vous pouvez y modifier, ajouter et réordonner les modules, ou faire venir des apprenants simulés pour répéter.
+2. Onglet « Accueil » : les prénoms apparaissent à mesure des connexions.
+3. Un onglet par module : « Lancer » l'ouvre sur tous les écrans. L'écran projeté montre qui a démarré, où chacun en est et qui a terminé, jamais les notes.
+4. « Terminer et afficher les notes » : notes, temps et classement de la session. Pour un quiz, « Correction » détaille chaque question. Pour un exercice, un clic sur un prénom affiche son prompt et l'analyse.
+5. Onglet « Classement » : podium et cumul. L'export CSV est dans « Préparer ».
+
+**Notation.** Chaque module compte sur 100 ; le classement additionne les modules terminés.
+- Quiz : 80 % pour la justesse, 20 % pour la rapidité, sur les bonnes réponses seulement (bonus entier jusqu'à 5 s, nul après 45 s).
+- Prompt libre et prompt CRAFT (Contexte, Rôle, Action, Format, Ton) : cinq critères sur 20, trois essais, la meilleure note est retenue. Le temps départage les ex aequo.
+
+**Analyse des prompts.** Elle demande `AI_API_KEY` dans `.env` (Groq par défaut, ou tout service compatible OpenAI via `AI_BASE_URL` et `AI_MODEL`). La consigne et le prompt sont transmis à ce service, jamais le prénom. Sans clé, les quiz fonctionnent mais les exercices ne peuvent pas être lancés.
+
+Test de bout en bout : `test/formation-e2e.js`.
+
 # Atelier « Diagnostic IA des adhérents » : priorisation en direct
 
 Application de Clareo Solutions pour la séquence de priorisation des ateliers (Algorel, puis autres ateliers et webinaires).
