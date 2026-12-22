@@ -125,7 +125,7 @@
     const what = isQuiz(m) ? `${plural(m.count, 'question')} · chacun avance à son rythme, le temps de réponse est mesuré` : m.type === 'craft' ? 'Contexte · Rôle · Action · Format · Ton' : 'Prompt libre, analysé par une IA';
     const n = S.people.filter((p) => p.online).length;
     return `<section class="intro"><h1 class="serif">${esc(m.title)}</h1><p>${esc(m.intro)}</p><p class="meta">${what}</p>
-      ${!isQuiz(m) && !S.aiReady ? '<p class="warn">L’analyse des prompts n’est pas configurée sur le serveur (AI_API_KEY).</p>' : ''}
+      ${!isQuiz(m) && !S.aiReady ? '<p class="warn">L’analyse des prompts n’est pas configurée sur le serveur (ANTHROPIC_API_KEY).</p>' : ''}
       <button class="btn btn-primary big" data-do="open">${isQuiz(m) ? 'Lancer le quiz' : 'Lancer l’exercice'}</button>
       <p class="meta" style="margin-top:1.2rem">${plural(n, 'apprenant')} ${n > 1 ? 'connectés' : 'connecté'}</p></section>`;
   }

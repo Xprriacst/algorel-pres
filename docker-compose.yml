@@ -8,8 +8,7 @@ services:
     environment:
       ADMIN_KEY: ${ADMIN_KEY:?Définissez ADMIN_KEY dans le fichier .env}
       PUBLIC_URL: ${PUBLIC_URL:-https://atelier.polaris-ai.fr}
-      AI_API_KEY: ${AI_API_KEY:-}   # analyse des prompts (formation)
-      AI_BASE_URL: ${AI_BASE_URL:-https://api.groq.com/openai/v1}
-      AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # analyse des prompts (formation)
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-6}
     volumes:
       - ./data:/data

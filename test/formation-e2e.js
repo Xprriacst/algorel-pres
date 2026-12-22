@@ -1,4 +1,4 @@
-// Déroule une formation complète dans le navigateur. Le serveur doit tourner sur BASE avec ADMIN_KEY=test et AI_API_KEY
+// Déroule une formation complète dans le navigateur. Le serveur doit tourner sur BASE avec ADMIN_KEY=test et ANTHROPIC_API_KEY
 // (et SIM_PACE=0.25 pour accélérer les simulés).
 // Usage : BASE=http://localhost:3100 OUT=dossier-captures node test/formation-e2e.js
 const { chromium, devices } = require('playwright');

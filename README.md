@@ -21,7 +21,7 @@ Deux outils sur le même serveur :
 - Quiz : 80 % pour la justesse, 20 % pour la rapidité, sur les bonnes réponses seulement (bonus entier jusqu'à 5 s, nul après 45 s).
 - Prompt libre et prompt CRAFT (Contexte, Rôle, Action, Format, Ton) : cinq critères sur 20, trois essais, la meilleure note est retenue. Le temps départage les ex aequo.
 
-**Analyse des prompts.** Elle demande `AI_API_KEY` dans `.env` (Groq par défaut, ou tout service compatible OpenAI via `AI_BASE_URL` et `AI_MODEL`). La consigne et le prompt sont transmis à ce service, jamais le prénom. Sans clé, les quiz fonctionnent mais les exercices ne peuvent pas être lancés.
+**Analyse des prompts.** Elle demande `ANTHROPIC_API_KEY` dans `.env` (clé créée sur platform.claude.com). Le modèle se change avec `ANTHROPIC_MODEL`. La consigne et le prompt sont transmis à Anthropic, jamais le prénom. Sans clé, les quiz fonctionnent mais les exercices ne peuvent pas être lancés.
 
 Test de bout en bout : `test/formation-e2e.js`.
 
@@ -37,7 +37,7 @@ Application de Clareo Solutions pour la séquence de priorisation des ateliers (
 | Grand écran | `/ecran/CODE` (lien « Ouvrir le grand écran » depuis l'espace animateur) | Projecteur / TV |
 | Animateur | `/admin` | Nous deux |
 
-Un serveur Node unique, des données dans un fichier SQLite (`data/atelier.sqlite`), et des mises à jour en temps réel (SSE). Si ce flux est coupé, les écrans interrogent le serveur toutes les 3 s. Une seule dépendance (`qrcode`). Les polices sont embarquées : aucun appel à un service externe.
+Un serveur Node unique, des données dans un fichier SQLite (`data/atelier.sqlite`), et des mises à jour en temps réel (SSE). Si ce flux est coupé, les écrans interrogent le serveur toutes les 3 s. Deux dépendances (`qrcode`, et `@anthropic-ai/sdk` pour la formation). Les polices sont embarquées : la priorisation n'appelle aucun service externe.
 
 ## Déroulé d'une séance
 
@@ -81,6 +81,12 @@ Mettre à jour après une modification :
 rsync -az --delete --exclude .git --exclude node_modules --exclude data --exclude captures --exclude .env \
   -e "ssh -i ~/.ssh/id_ed25519_hostinger" ./ root@2.24.51.10:/docker/atelier/
 ssh -i ~/.ssh/id_ed25519_hostinger root@2.24.51.10 'cd /docker/atelier && docker compose up -d --build'
+```
+
+Vérifier ensuite l'analyse des prompts (appel réel à Claude) :
+
+```bash
+ssh -i ~/.ssh/id_ed25519_hostinger root@2.24.51.10 'cd /docker/atelier && docker compose exec -T atelier node lib/verifier-ia.js'
 ```
 
 Les séances survivent au redémarrage (arrêt propre, base SQLite dans `/docker/atelier/data`).
