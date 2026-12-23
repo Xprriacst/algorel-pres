@@ -1,3 +1,30 @@
+# Animer une formation ou un atelier en direct
+
+Deux outils sur le même serveur :
+- **Formation** (`/formateur`) : quiz, exercices de prompt et classement, dans une seule interface à onglets.
+- **Priorisation** (`/admin`) : vote sur les cas d'usage, décrit plus bas.
+
+## Formation
+
+| Écran | Adresse | Pour qui |
+|---|---|---|
+| Formateur, projeté | `/formateur` | Nous : les onglets suivent le déroulé |
+| Apprenant | `/CODE` (QR code de l'onglet Accueil) | Téléphone ou ordinateur |
+
+1. Créez une formation, puis ouvrez « Préparer » **avant de projeter** : cette page montre les bonnes réponses. Vous pouvez y modifier, ajouter et réordonner les modules, ou faire venir des apprenants simulés pour répéter.
+2. Onglet « Accueil » : les prénoms apparaissent à mesure des connexions.
+3. Un onglet par module : « Lancer » l'ouvre sur tous les écrans. L'écran projeté montre qui a démarré, où chacun en est et qui a terminé, jamais les notes.
+4. « Terminer et afficher les notes » : notes, temps et classement de la session. Pour un quiz, « Correction » détaille chaque question. Pour un exercice, un clic sur un prénom affiche son prompt et l'analyse.
+5. Onglet « Classement » : podium et cumul. L'export CSV est dans « Préparer ».
+
+**Notation.** Chaque module compte sur 100 ; le classement additionne les modules terminés.
+- Quiz : 80 % pour la justesse, 20 % pour la rapidité, sur les bonnes réponses seulement (bonus entier jusqu'à 5 s, nul après 45 s).
+- Prompt libre et prompt CRAFT (Contexte, Rôle, Action, Format, Ton) : cinq critères sur 20, trois essais, la meilleure note est retenue. Le temps départage les ex aequo.
+
+**Analyse des prompts.** Elle demande `ANTHROPIC_API_KEY` dans `.env` (clé créée sur platform.claude.com). Le modèle se change avec `ANTHROPIC_MODEL`. La consigne et le prompt sont transmis à Anthropic, jamais le prénom. Sans clé, les quiz fonctionnent mais les exercices ne peuvent pas être lancés.
+
+Test de bout en bout : `test/formation-e2e.js`.
+
 # Atelier « Diagnostic IA des adhérents » : priorisation en direct
 
 Application de Clareo Solutions pour la séquence de priorisation des ateliers (Algorel, puis autres ateliers et webinaires).
@@ -10,7 +37,7 @@ Application de Clareo Solutions pour la séquence de priorisation des ateliers (
 | Grand écran | `/ecran/CODE` (lien « Ouvrir le grand écran » depuis l'espace animateur) | Projecteur / TV |
 | Animateur | `/admin` | Nous deux |
 
-Un serveur Node unique, des données dans un fichier SQLite (`data/atelier.sqlite`), et des mises à jour en temps réel (SSE). Si ce flux est coupé, les écrans interrogent le serveur toutes les 3 s. Une seule dépendance (`qrcode`). Les polices sont embarquées : aucun appel à un service externe.
+Un serveur Node unique, des données dans un fichier SQLite (`data/atelier.sqlite`), et des mises à jour en temps réel (SSE). Si ce flux est coupé, les écrans interrogent le serveur toutes les 3 s. Deux dépendances (`qrcode`, et `@anthropic-ai/sdk` pour la formation). Les polices sont embarquées : la priorisation n'appelle aucun service externe.
 
 ## Déroulé d'une séance
 
@@ -58,6 +85,12 @@ Mettre à jour après une modification :
 rsync -az --delete --exclude .git --exclude node_modules --exclude data --exclude captures --exclude .env \
   -e "ssh -i ~/.ssh/id_ed25519_hostinger" ./ root@2.24.51.10:/docker/atelier/
 ssh -i ~/.ssh/id_ed25519_hostinger root@2.24.51.10 'cd /docker/atelier && docker compose up -d --build'
+```
+
+Vérifier ensuite l'analyse des prompts (appel réel à Claude) :
+
+```bash
+ssh -i ~/.ssh/id_ed25519_hostinger root@2.24.51.10 'cd /docker/atelier && docker compose exec -T atelier node lib/verifier-ia.js'
 ```
 
 Les séances survivent au redémarrage (arrêt propre, base SQLite dans `/docker/atelier/data`).
