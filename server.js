@@ -6,6 +6,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const QRCode = require('qrcode');
 const L = require('./lib/logic');
+const createFormationApi = require('./lib/formation-api');
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_KEY = process.env.ADMIN_KEY || 'clareo-dev';
@@ -91,7 +92,8 @@ function serveFile(res, file) {
     const ext = path.extname(full);
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
+      // Pages, styles et scripts revalidés à chaque chargement (une mise à jour se voit tout de suite) ; polices et images en cache.
+      'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=86400',
     });
     res.end(buf);
   });
@@ -133,15 +135,56 @@ function cancelTimers(code) {
 // Bulletin plausible : chaque profil a des affinités, pour que des consensus apparaissent.
 function fakeBallot(s, p) {
   const idx = s.profiles.findIndex((pr) => pr.id === p.profile);
-  const weights = s.cases.map((c, i) => {
+  const weights = L.votable(s).map((c, i) => {
     let w = 1 + Math.random() * 2;
-    if (c.level === 1 || c.level === 2) w += idx <= 1 ? 2 : 0.5;
-    if (c.level === 3 || c.level === 4) w += idx >= 2 ? 2 : 0;
-    if (i === 1 || i === 2) w += 1.5; // deux cas « transverses »
+    if (i % 4 === idx % 4) w += 2;      // chaque profil a ses post-it favoris
+    if (i === 0 || i === 1) w += 1.5;   // deux post-it « transverses »
     return { id: c.id, w: w * Math.random() };
   });
   return weights.sort((a, b) => b.w - a.w).slice(0, L.MAX_CHOICES).map((x) => x.id);
 }
+
+// Post-it plausibles pour la répétition (avec des quasi-doublons à regrouper).
+const FAKE_POSTITS = [
+  ['Relance des devis', "L'IA relance les devis non signés après 10 jours."],
+  ['Relancer les devis en attente', ''],
+  ['Réponse aux appels d\'offres', "L'IA pré-remplit le mémoire technique."],
+  ['Tri des mails fournisseurs', ''],
+  ['Saisie des commandes reçues par mail', "L'IA lit le mail et prépare la commande dans l'ERP."],
+  ['Fiches produits pour le site', "L'IA rédige les fiches à partir des données fournisseur."],
+  ['Compte rendu de réunion', ''],
+  ['Suivi des impayés', "L'IA prépare les relances clients."],
+  ['Planning des livraisons', ''],
+  ['Recherche dans les catalogues fournisseurs', "Retrouver une référence en décrivant le produit."],
+  ['Commandes par mail', ''],
+  ['Formation des nouveaux vendeurs', "Un assistant qui répond aux questions produits."],
+];
+
+// ---------- Formation ----------
+function openStream(req, res, s, onClose) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.write(`retry: 2000\ndata: ${s.version}\n\n`);
+  if (!listeners.has(s.code)) listeners.set(s.code, new Set());
+  listeners.get(s.code).add(res);
+  req.on('close', () => { listeners.get(s.code)?.delete(res); onClose?.(); });
+}
+async function qrSvg(req, res, s) {
+  const svg = await QRCode.toString(`${baseUrl(req)}/${s.code}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B3C49', light: '#00000000' } });
+  return send(res, 200, svg, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
+}
+function removeSession(code) {
+  sessions.delete(code);
+  qDelete.run(code);
+  broadcast(code, -1);
+}
+const formation = createFormationApi({
+  sessions, commit, broadcastSoon, send, fail, newCode, baseUrl, isAdmin, qrSvg, openStream, removeSession, schedule, cancelTimers, fakeNames: FAKE_NAMES, csvRows: (rows) => csvRows(rows),
+});
 
 // ---------- Routes ----------
 async function handleApi(req, res, url) {
@@ -149,19 +192,23 @@ async function handleApi(req, res, url) {
   const method = req.method;
   const body = ['POST', 'PUT', 'DELETE'].includes(method) ? await readBody(req) : {};
 
+  if (parts[1] === 'formateur') return formation.trainer(req, res, url, parts, body);
+  if (parts[1] === 'f') return formation.learner(req, res, url, parts, body);
+
   // ----- Administration -----
   if (parts[1] === 'admin') {
     if (!isAdmin(req, url)) return fail(res, 401, 'Clé animateur invalide');
 
     if (parts[2] === 'sessions' && parts.length === 3) {
       if (method === 'GET') {
-        const list = [...sessions.values()]
+        const list = [...sessions.values()].filter((s) => s.kind !== 'formation')
           .map((s) => ({ code: s.code, name: s.name, createdAt: s.createdAt, phase: s.phase, participants: s.participants.length }))
           .sort((a, b) => b.createdAt - a.createdAt);
         return send(res, 200, list);
       }
       if (method === 'POST') {
-        const src = body.copyFrom && sessions.get(body.copyFrom);
+        const found = body.copyFrom && sessions.get(body.copyFrom);
+        const src = found && found.kind !== 'formation' ? found : null;
         const s = L.newSession({
           code: newCode(),
           name: body.name,
@@ -175,7 +222,7 @@ async function handleApi(req, res, url) {
     }
 
     const s = sessions.get(parts[3]);
-    if (parts[2] !== 's' || !s) return fail(res, 404, 'Séance introuvable');
+    if (parts[2] !== 's' || !s || s.kind === 'formation') return fail(res, 404, 'Séance introuvable');
     const action = parts.slice(4).join('/');
 
     if (method === 'GET' && action === '') return send(res, 200, L.adminState(s));
@@ -204,7 +251,8 @@ async function handleApi(req, res, url) {
     }
 
     if (method === 'POST' && action === 'phase') {
-      if (!['lobby', 'voting', 'reveal'].includes(body.phase)) return fail(res, 400, 'Phase inconnue');
+      if (!['lobby', 'ideas', 'voting', 'reveal'].includes(body.phase)) return fail(res, 400, 'Phase inconnue');
+      if (body.phase === 'voting' && L.votable(s).length === 0) return fail(res, 409, 'Aucun post-it : rien à mettre au vote');
       s.phase = body.phase;
       s.revealStep = 0;
       commit(s);
@@ -265,7 +313,7 @@ async function handleApi(req, res, url) {
     if (method === 'POST' && action === 'cases/validate') {
       const c = s.cases.find((x) => x.id === body.id);
       if (!c) return fail(res, 404, 'Cas introuvable');
-      c.source = 'validated';
+      if (L.isPostit(c)) c.source = 'validated';
       if (body.level !== undefined) c.level = [1, 2, 3, 4].includes(Number(body.level)) ? Number(body.level) : null;
       commit(s);
       return send(res, 200, { ok: true });
@@ -305,7 +353,7 @@ async function handleApi(req, res, url) {
       // Rejouer la séance : on garde les cas préparés (et ceux validés si demandé), on efface le reste.
       cancelTimers(s.code);
       s.participants = [];
-      s.cases = s.cases.filter((c) => c.source === 'prep' || (body.keepProposals && c.source === 'validated'));
+      s.cases = s.cases.filter((c) => c.source === 'prep' || (body.keepProposals && c.source === 'validated' && c.level));
       s.phase = 'lobby';
       s.revealStep = 0;
       commit(s);
@@ -342,17 +390,33 @@ async function handleApi(req, res, url) {
         });
         return send(res, 200, { scheduled: targets.length });
       }
-      if (mode === 'propose') {
-        const fake = s.participants.find((p) => p.fake) || { id: null, name: 'Philippe' };
-        s.cases.push(L.makeCase({ title: 'Relances de devis', desc: "L'IA relance automatiquement les devis non signés après 10 jours.", authorId: fake.id, authorName: fake.name }, 'participant'));
-        commit(s);
-        return send(res, 200, { ok: true });
+      if (mode === 'postits') {
+        // Chaque simulé colle un ou deux post-it, progressivement.
+        const fakes = s.participants.filter((p) => p.fake);
+        const gap = fakes.length > 30 ? 150 : 1300;
+        let k = L.votable(s).length;
+        let n = 0;
+        for (const p of fakes) {
+          const count = Math.random() < 0.4 ? 2 : 1;
+          for (let j = 0; j < count; j += 1) {
+            const [title, desc] = FAKE_POSTITS[k % FAKE_POSTITS.length];
+            k += 1;
+            schedule(s.code, (ss) => {
+              const pp = ss.participants.find((x) => x.id === p.id);
+              if (!pp || ss.phase !== 'ideas') return;
+              ss.cases.push(L.makeCase({ title, desc, authorId: pp.id, authorName: pp.name }, 'participant'));
+              commit(ss);
+            }, 500 + n * gap * (0.6 + Math.random() * 0.8));
+            n += 1;
+          }
+        }
+        return send(res, 200, { scheduled: n });
       }
       if (mode === 'clear') {
         cancelTimers(s.code);
         const fakeIds = new Set(s.participants.filter((p) => p.fake).map((p) => p.id));
         s.participants = s.participants.filter((p) => !p.fake);
-        s.cases = s.cases.filter((c) => !(c.source === 'participant' && fakeIds.has(c.authorId)));
+        for (const c of s.cases.filter((x) => x.source === 'participant' && fakeIds.has(x.authorId))) L.removeCase(s, c.id);
         commit(s);
         return send(res, 200, { ok: true });
       }
@@ -379,29 +443,14 @@ async function handleApi(req, res, url) {
   // ----- Public : participant et grand écran -----
   if (parts[1] === 's' && parts[2]) {
     const s = sessions.get(parts[2].toUpperCase());
-    if (!s) return fail(res, 404, 'Séance introuvable');
+    if (!s || s.kind === 'formation') return fail(res, 404, 'Séance introuvable');
     const action = parts.slice(3).join('/');
 
     if (method === 'GET' && action === 'state') return send(res, 200, L.publicState(s, { light: url.searchParams.get('view') === 'phone' }));
 
-    if (method === 'GET' && action === 'events') {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-store',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      });
-      res.write(`retry: 2000\ndata: ${s.version}\n\n`);
-      if (!listeners.has(s.code)) listeners.set(s.code, new Set());
-      listeners.get(s.code).add(res);
-      req.on('close', () => listeners.get(s.code)?.delete(res));
-      return undefined;
-    }
+    if (method === 'GET' && action === 'events') return openStream(req, res, s);
 
-    if (method === 'GET' && action === 'qr.svg') {
-      const svg = await QRCode.toString(`${baseUrl(req)}/${s.code}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B3C49', light: '#00000000' } });
-      return send(res, 200, svg, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
-    }
+    if (method === 'GET' && action === 'qr.svg') return qrSvg(req, res, s);
 
     if (method === 'GET' && action === 'link') return send(res, 200, { url: `${baseUrl(req)}/${s.code}` });
 
@@ -432,13 +481,23 @@ async function handleApi(req, res, url) {
     }
 
     if (method === 'POST' && action === 'me/cases') {
-      if (s.phase === 'reveal') return fail(res, 409, 'Les propositions sont closes');
-      if (!L.clean(body.title, 80)) return fail(res, 400, 'Titre requis');
-      if (s.cases.filter((c) => c.authorId === me.id).length >= 5) return fail(res, 429, 'Cinq propositions maximum');
+      if (s.phase !== 'ideas') return fail(res, 409, s.phase === 'lobby' ? "Les post-it ne sont pas encore ouverts" : 'Les post-it sont clos');
+      if (!L.clean(body.title, 80)) return fail(res, 400, 'Texte requis');
+      if (s.cases.filter((c) => c.authorId === me.id).length >= 100) return fail(res, 429, 'Trop de post-it');
       const c = L.makeCase({ title: body.title, desc: body.desc, authorId: me.id, authorName: me.name }, 'participant');
       s.cases.push(c);
       commit(s);
       return send(res, 201, { id: c.id });
+    }
+
+    // Un participant retire l'un de ses post-it (tant que le vote n'a pas commencé).
+    if (method === 'DELETE' && parts[3] === 'me' && parts[4] === 'cases' && parts[5]) {
+      if (s.phase !== 'ideas') return fail(res, 409, 'Les post-it sont clos');
+      const c = s.cases.find((x) => x.id === parts[5]);
+      if (!c || c.authorId !== me.id || c.source !== 'participant' || (c.merged || 1) > 1) return fail(res, 404, 'Post-it introuvable');
+      L.removeCase(s, c.id);
+      commit(s);
+      return send(res, 200, { ok: true });
     }
 
     return fail(res, 404, 'Action inconnue');
@@ -490,7 +549,7 @@ function csvSynthese(s) {
   for (const row of [...r.ranking, ...r.unscored]) {
     const c = caseOf[row.id];
     rows.push([row.rank ?? '', c.title, c.desc, c.level ? L.LEVELS[c.level].code : 'À qualifier',
-      c.source === 'prep' ? 'Préparé' : `Proposé par ${c.authorName || 'un participant'}`,
+      `Post-it de ${c.authorName || 'un participant'}${(c.merged || 1) > 1 ? ` (+ ${c.merged - 1} regroupé(s))` : ''}`,
       row.points, row.firsts, row.pickedBy,
       ...r.profiles.flatMap((p) => [row.perProfile[p.id]?.rank ?? '', row.perProfile[p.id]?.points ?? 0]),
       row.consensus ? 'oui' : 'non']);
@@ -508,7 +567,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' ) return serveFile(res, 'index.html');
     if (p === '/admin' || p === '/admin/') return serveFile(res, 'admin.html');
     if (/^\/ecran\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, 'screen.html');
-    if (/^\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, 'phone.html');
+    if (p === '/formateur' || p === '/formateur/') return serveFile(res, 'formateur.html');
+    if (/^\/[A-Za-z]{4}\/?$/.test(p)) return serveFile(res, sessions.get(p.slice(1, 5).toUpperCase())?.kind === 'formation' ? 'apprenant.html' : 'phone.html');
     return serveFile(res, p.slice(1));
   } catch (err) {
     console.error(err);

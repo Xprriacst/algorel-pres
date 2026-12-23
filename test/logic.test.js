@@ -4,6 +4,7 @@ const L = require('../lib/logic');
 
 function setup() {
   const s = L.newSession({ code: 'TEST', name: 'T' });
+  for (const x of s.cases) x.source = 'participant'; // les tests de calcul portent sur des post-it
   const c = Object.fromEntries(s.cases.map((x) => [x.title, x.id]));
   return { s, c };
 }
@@ -100,4 +101,29 @@ test('les choix restent secrets avant la clôture', () => {
   assert.ok(!pub.includes(a.token));
   s.phase = 'reveal';
   assert.ok(L.publicState(s).results);
+});
+
+test('les cas préparés sont des exemples : on ne vote que sur les post-it', () => {
+  const s = L.newSession({ code: 'TEST', name: 'T' });
+  const a = L.addParticipant(s, { name: 'A', profile: 'p1' });
+  assert.equal(L.requiredChoices(s), 0);
+  L.setBallot(s, a, [s.cases[0].id]);
+  assert.deepEqual(a.ballot, [], 'un exemple ne peut pas recevoir de vote');
+  const p1 = L.makeCase({ title: 'Relance des devis', authorId: a.id, authorName: 'A' }, 'participant');
+  const p2 = L.makeCase({ title: 'Relancer les devis', authorId: a.id, authorName: 'A' }, 'participant');
+  s.cases.push(p1, p2);
+  assert.equal(L.requiredChoices(s), 2);
+  L.setBallot(s, a, [p2.id, s.cases[0].id, p1.id]);
+  assert.deepEqual(a.ballot, [p2.id, p1.id]);
+  assert.ok(L.hasVoted(s, a));
+  const r = L.computeResults(s);
+  assert.equal(r.ranking.length + r.unscored.length, 2, 'les exemples sont absents des résultats');
+  // Regroupement de deux post-it : les votes suivent, sans doublon.
+  assert.ok(L.mergeCases(s, p2.id, p1.id));
+  assert.deepEqual(a.ballot, [p1.id]);
+  assert.equal(s.cases.find((c) => c.id === p1.id).merged, 2);
+  // Regroupement dans un exemple : l'exemple entre dans le vote.
+  assert.ok(L.mergeCases(s, p1.id, s.cases[0].id));
+  assert.ok(L.isPostit(s.cases[0]));
+  assert.deepEqual(a.ballot, [s.cases[0].id]);
 });

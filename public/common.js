@@ -17,7 +17,7 @@ window.App = (() => {
 
   // Appelle `refresh()` à chaque changement côté serveur.
   // Flux SSE en priorité ; si le flux est coupé (veille, réseau), on interroge toutes les 3 s.
-  function live(code, refresh, { onStatus } = {}) {
+  function live(code, refresh, { onStatus, events = `/api/s/${code}/events` } = {}) {
     let es = null;
     let lastVersion = null;
     let lastMessage = 0;
@@ -40,7 +40,7 @@ window.App = (() => {
 
     function connect() {
       if (es) es.close();
-      es = new EventSource(`/api/s/${code}/events`);
+      es = new EventSource(events);
       es.onmessage = (ev) => {
         lastMessage = Date.now();
         const v = Number(ev.data);

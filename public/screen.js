@@ -35,7 +35,9 @@
   function render() {
     $('#s-title').textContent = S.name;
     $('#levels').innerHTML = Object.entries(S.levels).map(([n, l]) => `<span class="lg lvl-bar-${n}"><i></i>${l.code} ${esc(l.label)} <em>${esc(l.delay)}</em></span>`).join('');
+    document.body.dataset.phase = S.phase;
     if (S.phase === 'lobby') { setView('lobby'); renderLobby(); }
+    else if (S.phase === 'ideas') { setView('ideas'); renderIdeas(); }
     else if (S.phase === 'voting') { setView('voting'); renderVoting(); }
     else { setView('reveal'); renderReveal(); }
   }
@@ -47,10 +49,12 @@
     qrLoaded = true;
     $('#qr').src = `/api/s/${code}/qr.svg`;
     $('#qr2').src = `/api/s/${code}/qr.svg`;
+    $('#qr3').src = `/api/s/${code}/qr.svg`;
     const { url } = await api(`/s/${code}/link`);
     const pretty = url.replace(/^https?:\/\//, '');
     $('#url').innerHTML = `${esc(pretty.replace(/\/[A-Z]{4}$/, '/'))}<b>${code}</b>`;
     $('#url2').textContent = pretty;
+    $('#url3').textContent = pretty;
   }
 
   function renderLobby() {
@@ -77,6 +81,61 @@
     $('#count-l').textContent = n > 1 ? 'participants' : 'participant';
     $('#waiting').hidden = n > 0;
     list.classList.toggle('dense', n > 12);
+  }
+
+  // ---------- Mur de post-it ----------
+  // La taille des post-it s'adapte à leur nombre pour que le mur tienne toujours à l'écran.
+  const TIERS = [
+    { max: 10, cols: 5, rows: 2, cls: 'xl' },
+    { max: 21, cols: 7, rows: 3, cls: 'lg' },
+    { max: 40, cols: 8, rows: 5, cls: 'md' },
+    { max: 60, cols: 12, rows: 5, cls: 'sm' },
+  ];
+  const shownPostits = new Set();
+  let wallSig = '';
+  const postits = () => S.cases.filter((c) => c.source !== 'prep');
+  // Sous-titre d'un post-it dans les résultats : niveau s'il est qualifié, sinon son auteur.
+  function postitSub(id, level) {
+    if (level) return `${S.levels[level].code} · ${esc(S.levels[level].label)}`;
+    const c = S.cases.find((x) => x.id === id);
+    if (!c) return '';
+    if (c.merged > 1) return `${c.merged} post-it regroupés`;
+    return c.authorName ? `Post-it de ${esc(c.authorName)}` : '';
+  }
+
+  function renderIdeas() {
+    loadQr();
+    const all = postits();
+    const profIdx = Object.fromEntries(S.participants.map((p) => [p.id, S.profiles.findIndex((x) => x.id === p.profile)]));
+    const authors = new Set(all.map((c) => c.authorId).filter(Boolean));
+    $('#ideas-n').textContent = all.reduce((n, c) => n + (c.merged || 1), 0);
+    $('#ideas-who').textContent = `${authors.size} contributeur${authors.size > 1 ? 's' : ''} sur ${S.participants.length}`;
+    $('#ideas-legend').innerHTML = S.profiles.map((p, i) => `<span class="lgd c${i % 6}"><i></i>${esc(p.label)}</span>`).join('');
+    $('#wall-empty').hidden = all.length > 0;
+
+    const tier = TIERS.find((t) => all.length <= t.max) || TIERS[TIERS.length - 1];
+    // Au-delà de la capacité du mur, on garde les plus récents et une case « + N autres ».
+    const shown = all.length > tier.max ? all.slice(-(tier.max - 1)) : all;
+    const hiddenCount = all.length - shown.length;
+    const wall = $('#wall');
+    const sig = tier.cls + '|' + hiddenCount + '|' + shown.map((c) => [c.id, c.title, c.merged, profIdx[c.authorId]].join('~')).join('|');
+    if (sig === wallSig) return;
+    wallSig = sig;
+    wall.className = `wall ${tier.cls}`;
+    wall.style.setProperty('--cols', tier.cols);
+    wall.style.setProperty('--rows', tier.rows);
+    flip(wall, '.pi', () => {
+      wall.innerHTML = shown.map((c, i) => {
+        const fresh = !shownPostits.has(c.id);
+        shownPostits.add(c.id);
+        const k = profIdx[c.authorId] >= 0 ? profIdx[c.authorId] % 6 : 0;
+        return `<div class="pi c${k} t${i % 5}${fresh ? ' fresh' : ''}" data-key="${c.id}">
+          <span class="pi-t">${esc(c.title)}</span>
+          ${c.merged > 1 ? `<span class="pi-m">×${c.merged}</span>` : ''}
+          <span class="pi-a">${esc(c.authorName || '')}</span>
+        </div>`;
+      }).join('') + (hiddenCount > 0 ? `<div class="pi more" data-key="more"><span class="pi-t">+ ${hiddenCount} autres</span></div>` : '');
+    });
   }
 
   // ---------- Vote ----------
@@ -179,7 +238,7 @@
         </div>
         ${rows.map((row) => `
         <div class="mrow lvl-bar-${row.level || 0}${row.consensus ? ' is-consensus' : ''}" data-key="${row.id}">
-          <div class="mc mcase"><span class="mt">${esc(row.title)}</span><span class="mlvl">${row.level ? S.levels[row.level].code : 'À qualifier'}</span></div>
+          <div class="mc mcase"><span class="mt">${esc(row.title)}</span><span class="mlvl">${postitSub(row.id, row.level)}</span></div>
           ${cols.map((c, j) => {
             const pp = row.perProfile[c.id];
             const rank = pp?.rank;
@@ -242,7 +301,7 @@
       const delay = (n - 1 - i) * 520 + (i === 0 ? 700 : 0) + 300;
       return `<li class="rk lvl-bar-${row.level || 0}${i === 0 ? ' first' : ''}" style="--d:${delay}ms;--w:${(row.points / max) * 100}%">
         <span class="rk-n">${row.rank}</span>
-        <span class="rk-t">${esc(row.title)}<em>${row.level ? S.levels[row.level].code + ' · ' + esc(S.levels[row.level].label) : 'À qualifier'}</em></span>
+        <span class="rk-t">${esc(row.title)}<em>${postitSub(row.id, row.level)}</em></span>
         <span class="rk-bar"><i></i></span>
         <span class="rk-p"><b>${row.points}</b> ${row.points > 1 ? 'pts' : 'pt'}</span>
       </li>`;
