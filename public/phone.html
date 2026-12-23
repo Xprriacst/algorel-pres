@@ -25,7 +25,7 @@
   <header class="join-head">
     <p class="brand"><b>Clareo Solutions</b><span class="x">×</span>Algorel</p>
     <h1 class="serif">Diagnostic IA<br>des adhérents</h1>
-    <p class="lead">Priorisons ensemble les cas d'usage de l'IA pour votre métier.</p>
+    <p class="lead">Notez vos propres cas d'usage de l'IA, puis choisissons ensemble les priorités.</p>
   </header>
   <form id="join-form" class="join-form" autocomplete="off">
     <label class="field">
@@ -37,7 +37,7 @@
       <div class="profile-grid" id="join-profiles"></div>
     </fieldset>
     <button class="btn btn-primary btn-block" id="join-btn" type="submit" disabled>Rejoindre la séance</button>
-    <p class="fineprint">Aucun compte ni donnée sensible : un prénom, une taille d'entreprise et vos choix.</p>
+    <p class="fineprint">Aucun compte ni donnée sensible : un prénom, une taille d'entreprise, vos post-it et vos choix.</p>
   </form>
 </main>
 
@@ -61,18 +61,26 @@
   <section id="my-recap" class="recap" hidden></section>
   <section id="final" class="final" hidden></section>
 
+  <section class="mine" id="mine" hidden>
+    <div class="cases-head">
+      <h2 class="serif">Vos post-it</h2>
+      <span class="mine-count" id="mine-count"></span>
+    </div>
+    <div class="postits" id="my-postits"></div>
+    <button class="btn btn-primary btn-block" type="button" id="add-postit">＋ Écrire un post-it</button>
+  </section>
+
   <section class="cases-wrap" id="cases-wrap">
     <div class="cases-head">
       <h2 class="serif" id="cases-title">Les cas d'usage</h2>
       <button class="link" type="button" id="levels-link">Les niveaux</button>
     </div>
     <div class="cases" id="cases"></div>
-    <p class="fineprint center">Niveaux estimatifs, à affiner selon le contexte de chaque entreprise.</p>
+    <p class="fineprint center" id="cases-foot">Niveaux estimatifs, à affiner selon le contexte de chaque entreprise.</p>
   </section>
 
   <div class="bottom-bar" id="bottom-bar">
     <div class="progress" id="progress"></div>
-    <button class="btn btn-ghost btn-small" type="button" id="propose-btn">＋ Proposer un cas</button>
   </div>
 </main>
 
@@ -81,14 +89,14 @@
 
 <section class="sheet" id="sheet-propose" hidden>
   <div class="grabber"></div>
-  <h2 class="serif">Proposer un cas d'usage</h2>
-  <p class="muted">Votre proposition rejoint la liste commune, visible par tous.</p>
+  <h2 class="serif">Votre post-it</h2>
+  <p class="muted">Un cas d'usage par post-it : une tâche de votre entreprise où l'IA vous aiderait. Il s'affiche au grand écran.</p>
   <form id="propose-form">
-    <label class="field"><span>Titre</span><input id="pr-title" maxlength="60" placeholder="Ex. : Relance des devis" required></label>
-    <label class="field"><span>Ce que ferait l'IA, en une phrase</span><textarea id="pr-desc" maxlength="200" rows="3" placeholder="Ex. : L'IA relance les devis non signés et prévient le commercial."></textarea></label>
+    <label class="field"><span>Votre cas d'usage, en quelques mots</span><input id="pr-title" maxlength="60" placeholder="Ex. : Relance des devis" enterkeyhint="done" required></label>
+    <label class="field"><span>Une précision (facultatif)</span><textarea id="pr-desc" maxlength="200" rows="2" placeholder="Ex. : L'IA relance les devis non signés et prévient le commercial."></textarea></label>
     <div class="sheet-actions">
       <button class="btn btn-ghost" type="button" data-close>Annuler</button>
-      <button class="btn btn-primary" type="submit">Proposer</button>
+      <button class="btn btn-primary" type="submit" id="pr-submit">Coller le post-it</button>
     </div>
   </form>
 </section>

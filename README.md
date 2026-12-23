@@ -14,21 +14,25 @@ Un serveur Node unique, des données dans un fichier SQLite (`data/atelier.sqlit
 
 ## Déroulé d'une séance
 
-1. **Avant** : `/admin`, puis « Nouvelle séance ». Ajustez les cas d'usage dans l'onglet « Cas d'usage » (édition directe ou import ligne à ligne `Titre | phrase | N2`).
-2. **Accueil** : ouvrez le grand écran (touche `F` ou double-clic pour le plein écran). Les participants scannent le QR code.
-3. **Vote** : « Ouvrir le vote ». Le grand écran montre qui a voté, jamais les choix. Les propositions des participants apparaissent tout de suite pour tous. Vous pouvez les qualifier (niveau), les fusionner (les votes suivent) ou les retirer.
-4. **Participant bloqué** : onglet « Participants et votes », puis « Saisir un vote à la place d'un participant ».
-5. **Clôture et révélation** : « Clore le vote ». Ensuite, chaque clic (ou flèche droite, espace, télécommande de présentation sur le grand écran) fait avancer d'une étape : introduction, puis un profil après l'autre (le tableau se construit), puis le classement général (du dernier au premier), puis le consensus (les cas retenus dans le top 3 d'au moins deux profils, à mutualiser dans le réseau).
-6. **Après** : onglet « Export et réglages » : CSV de synthèse par cas, CSV des votes individuels, JSON complet. « Réinitialiser » pour rejouer.
+Les participants écrivent **leurs propres cas d'usage** sur des post-it ; le vote porte sur ces post-it. Les cas préparés par l'animateur ne sont que des **exemples** pour inspirer : ils ne sont pas soumis au vote.
 
-Barème : 1er choix = 3 points, 2e = 2, 3e = 1. Dans une même taille d'entreprise, les points sont additionnés. Rang ex aequo quand les points et le nombre de 1ers choix sont égaux.
+1. **Avant** : `/admin`, puis « Nouvelle séance ». Ajustez les exemples dans l'onglet « Exemples » (édition directe ou import ligne à ligne `Titre | phrase | N2`).
+2. **Accueil** : ouvrez le grand écran (touche `F` ou double-clic pour le plein écran). Les participants scannent le QR code et parcourent les exemples.
+3. **Post-it** : « Lancer les post-it ». Chacun écrit autant de post-it qu'il veut (un cas d'usage par post-it) ; toucher un exemple pré-remplit un post-it à adapter. Le grand écran affiche le mur, coloré par taille d'entreprise. Dans « Post-it des participants », regroupez les doublons (les votes suivent), renommez ou retirez.
+4. **Vote** : « Ouvrir le vote ». Chacun choisit ses 3 post-it prioritaires, dans l'ordre. Le grand écran montre qui a voté, jamais les choix. Pour rouvrir l'écriture : « Revenir aux post-it ».
+5. **Participant bloqué** : onglet « Participants et votes », puis « Saisir un vote à la place d'un participant ».
+6. **Clôture et révélation** : « Clore le vote ». Ensuite, chaque clic (ou flèche droite, espace, télécommande de présentation sur le grand écran) fait avancer d'une étape : introduction, puis un profil après l'autre (le tableau se construit), puis le classement général (du dernier au premier), puis le consensus (les post-it retenus dans le top 3 d'au moins deux profils, à mutualiser dans le réseau).
+7. **Après** : onglet « Export et réglages » : CSV de synthèse par post-it, CSV des votes individuels, JSON complet. « Réinitialiser » pour rejouer.
 
-## Répéter la révélation
+Barème : 1er choix = 3 points, 2e = 2, 3e = 1. Dans une même taille d'entreprise, les points sont additionnés. Rang ex aequo quand les points et le nombre de 1ers choix sont égaux. Au-delà de 12 post-it, le tableau par profil n'affiche que les 12 premiers du classement.
+
+## Répéter la séance
 
 Dans l'onglet « Pilotage », le bloc « Répétition » propose :
 - « Faire arriver les participants » : N faux participants arrivent un par un (1 à 300) ;
-- « Faire voter les simulés » (une fois le vote ouvert) : ils votent progressivement, avec des préférences par taille d'entreprise pour que des consensus apparaissent ;
-- « Simuler une proposition », puis « Retirer les simulés ».
+- « Faire écrire les post-it » (une fois les post-it lancés) : chaque simulé colle un ou deux post-it, avec des quasi-doublons à regrouper ;
+- « Faire voter les simulés » (une fois le vote ouvert) : ils votent progressivement ;
+- « Retirer les simulés » : ils disparaissent avec leurs post-it.
 
 Vous pouvez mêler de vrais téléphones aux simulés. Pour repartir de zéro : « Réinitialiser la séance ».
 

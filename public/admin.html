@@ -30,13 +30,13 @@
 
   <section class="empty-state" id="no-session" hidden>
     <h1 class="serif">Aucune séance</h1>
-    <p>Créez une première séance : elle reprend les 8 cas d'usage de départ, modifiables ensuite.</p>
+    <p>Créez une première séance : elle reprend les 8 exemples de cas d'usage de départ, modifiables ensuite.</p>
     <button class="btn btn-primary" id="first-session">Créer une séance</button>
   </section>
 
   <nav class="tabs" id="tabs">
     <button data-tab="pilot" class="on">Pilotage</button>
-    <button data-tab="cases">Cas d'usage</button>
+    <button data-tab="cases">Exemples</button>
     <button data-tab="people">Participants et votes</button>
     <button data-tab="export">Export et réglages</button>
   </nav>
@@ -57,8 +57,8 @@
     </div>
     <div class="grid-2">
       <div class="panel">
-        <h2>Propositions des participants</h2>
-        <p class="help">Elles sont visibles par tous dès leur saisie. Qualifiez leur niveau, fusionnez les doublons ou retirez-les : les votes suivent la fusion.</p>
+        <h2>Post-it des participants</h2>
+        <p class="help">Ils s'affichent au grand écran dès leur saisie. Regroupez les doublons, renommez ou retirez-les avant d'ouvrir le vote ; le niveau est facultatif. Les votes suivent un regroupement.</p>
         <div id="proposals"></div>
       </div>
       <div class="panel">
@@ -68,12 +68,12 @@
     </div>
     <div class="panel rehearsal">
       <h2>Répétition</h2>
-      <p class="help">Des participants simulés rejoignent la séance et votent comme de vrais téléphones. Ils sont marqués « simulé » et se retirent d'un clic.</p>
+      <p class="help">Des participants simulés rejoignent la séance, écrivent des post-it et votent comme de vrais téléphones. Ils sont marqués « simulé » et se retirent d'un clic.</p>
       <div class="row-actions">
         <label class="inline">Nombre <input type="number" id="sim-count" value="4" min="1" max="300"></label>
         <button class="btn btn-ghost btn-sm" data-sim="join">Faire arriver les participants</button>
+        <button class="btn btn-ghost btn-sm" data-sim="postits">Faire écrire les post-it</button>
         <button class="btn btn-ghost btn-sm" data-sim="vote">Faire voter les simulés</button>
-        <button class="btn btn-ghost btn-sm" data-sim="propose">Simuler une proposition</button>
         <button class="btn btn-danger btn-sm" data-sim="clear">Retirer les simulés</button>
       </div>
     </div>
@@ -82,13 +82,13 @@
   <!-- Cas d'usage -->
   <section class="tab" id="tab-cases" hidden>
     <div class="panel">
-      <h2>Cas d'usage de la séance</h2>
-      <p class="help">Les modifications sont enregistrées dès que vous quittez un champ, et apparaissent aussitôt sur les téléphones.</p>
+      <h2>Exemples de cas d'usage</h2>
+      <p class="help">Ces cas ne sont pas soumis au vote : ils inspirent les participants, qui écrivent leurs propres post-it. Les modifications sont enregistrées dès que vous quittez un champ.</p>
       <div id="case-editor" class="case-editor"></div>
-      <button class="btn btn-ghost btn-sm" id="add-case">＋ Ajouter un cas</button>
+      <button class="btn btn-ghost btn-sm" id="add-case">＋ Ajouter un exemple</button>
     </div>
     <div class="panel">
-      <h2>Importer des cas (questionnaire)</h2>
+      <h2>Importer des exemples (questionnaire)</h2>
       <p class="help">Une ligne par cas : <code>Titre | Ce que fait l'IA | N2</code>. Le niveau est facultatif.</p>
       <textarea id="import-text" rows="5" placeholder="Relance des devis | L'IA relance les devis non signés | N3"></textarea>
       <button class="btn btn-ghost btn-sm" id="import-btn">Importer</button>
@@ -132,8 +132,8 @@
     </div>
     <div class="panel danger-zone">
       <h2>Rejouer ou supprimer</h2>
-      <p class="help">Réinitialiser efface participants, votes et propositions, et revient à l'accueil. Les cas d'usage préparés sont conservés.</p>
-      <label class="inline"><input type="checkbox" id="keep-proposals"> Conserver les propositions qualifiées</label>
+      <p class="help">Réinitialiser efface participants, votes et post-it, et revient à l'accueil. Les exemples sont conservés.</p>
+      <label class="inline"><input type="checkbox" id="keep-proposals"> Conserver les post-it qualifiés (avec un niveau)</label>
       <div class="row-actions">
         <button class="btn btn-danger btn-sm" id="reset">Réinitialiser la séance</button>
         <button class="btn btn-danger btn-sm" id="delete-session">Supprimer la séance</button>

@@ -10,9 +10,11 @@
   let ballot = [];     // bulletin local (fait foi tant qu'il n'est pas confirmé)
   let saveState = 'idle'; // idle | saving | saved | offline | closed
   let casesSig = '';
+  let mineSig = '';
   let lastPhase = null;
   let slotsSig = '';
   let dragging = false;
+  let suppressClick = false; // un glisser-déposer ne doit pas aussi compter comme un toucher
 
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
@@ -95,13 +97,16 @@
     $('#me-chip').innerHTML = `<span class="me-name">${esc(me.name)}</span><span class="me-prof">${esc(prof?.short || '')}</span>`;
 
     renderPhaseCard();
+    renderMine();
     renderCases();
     renderBallot();
     renderProgress();
     renderReveal();
-    $('#propose-btn').hidden = S.phase === 'reveal';
-    $('#bottom-bar').hidden = S.phase === 'reveal';
-    if (lastPhase && lastPhase !== S.phase && S.phase === 'voting') window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('#bottom-bar').hidden = S.phase !== 'voting';
+    if (lastPhase && lastPhase !== S.phase) {
+      if (S.phase !== 'ideas') closeSheets();
+      if (S.phase === 'voting' || S.phase === 'ideas') window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     lastPhase = S.phase;
   }
 
@@ -110,10 +115,13 @@
     let html = '';
     if (S.phase === 'lobby') {
       html = `<div class="pc-dot wait"></div><div><h1 class="serif">Bienvenue, ${esc(me.name)}</h1>
-        <p>Le vote ouvrira dans un instant. En attendant, parcourez les cas d'usage et proposez les vôtres.</p></div>`;
+        <p>Dans un instant, vous noterez <strong>vos propres cas d'usage</strong> de l'IA sur des post-it. En attendant, voici quelques exemples pour vous inspirer.</p></div>`;
+    } else if (S.phase === 'ideas') {
+      html = `<div class="pc-dot live"></div><div><h1 class="serif">À vous de jouer</h1>
+        <p>Où l'IA vous aiderait-elle <strong>dans votre entreprise</strong> ? Écrivez un post-it par cas d'usage, autant que vous voulez.</p></div>`;
     } else if (S.phase === 'voting') {
       html = `<div class="pc-dot live"></div><div><h1 class="serif">Le vote est ouvert</h1>
-        <p>Choisissez les 3 cas les plus prioritaires <strong>pour une entreprise comme la vôtre</strong>, dans l'ordre.</p></div>`;
+        <p>Parmi les post-it de la salle, choisissez les 3 plus prioritaires <strong>pour une entreprise comme la vôtre</strong>, dans l'ordre.</p></div>`;
     } else {
       html = `<div class="pc-dot done"></div><div><h1 class="serif">Le vote est clos</h1>
         <p>Merci. Les résultats se dévoilent maintenant au grand écran.</p></div>`;
@@ -127,17 +135,25 @@
   }
 
   function renderCases() {
-    const sig = S.phase + '|' + S.cases.map((c) => [c.id, c.title, c.desc, c.level, c.note].join('~')).join('|');
+    // Avant le vote : les cas préparés, à titre d'exemples. Pendant le vote : les post-it de la salle.
+    const examples = S.phase === 'lobby' || S.phase === 'ideas';
+    const shown = S.cases.filter((c) => (c.source === 'prep') === examples);
+    const sig = S.phase + '|' + shown.map((c) => [c.id, c.title, c.desc, c.level, c.note, c.merged].join('~')).join('|');
     const list = $('#cases');
-    $('#cases-wrap').hidden = S.phase === 'reveal';
+    $('#cases-wrap').hidden = S.phase === 'reveal' || shown.length === 0;
+    $('#cases-title').textContent = examples ? 'Quelques exemples pour vous inspirer' : 'Les post-it de la salle';
+    const withLevels = shown.some((c) => c.level);
+    $('#levels-link').hidden = !withLevels;
+    $('#cases-foot').hidden = !withLevels;
     if (sig !== casesSig) {
       casesSig = sig;
-      list.innerHTML = S.cases.map((c) => `
-        <button type="button" class="case lvl-bar-${c.level || 0}" data-id="${c.id}">
-          <span class="case-top">${levelBadge(c, S.levels)}${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}<span class="pick" aria-hidden="true"></span></span>
+      list.innerHTML = shown.map((c) => `
+        <button type="button" class="case ${examples ? 'example' : 'postit-card'} lvl-bar-${c.level || 0}" data-id="${c.id}">
+          <span class="case-top">${examples ? '<span class="ex-tag">Exemple</span>' : ''}${c.level ? levelBadge(c, S.levels) : ''}${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}<span class="pick" aria-hidden="true"></span></span>
           <span class="case-title">${esc(c.title)}</span>
           ${c.desc ? `<span class="case-desc">${esc(c.desc)}</span>` : ''}
-          ${c.source !== 'prep' && c.authorName ? `<span class="case-by">Proposé par ${esc(c.authorName)}</span>` : ''}
+          ${!examples ? `<span class="case-by">${c.merged > 1 ? `${c.merged} post-it regroupés` : c.authorId === me.id ? 'Votre post-it' : c.authorName ? `Post-it de ${esc(c.authorName)}` : ''}</span>` : ''}
+          ${examples && S.phase === 'ideas' ? '<span class="case-by">Touchez pour vous en inspirer</span>' : ''}
         </button>`).join('');
     }
     list.querySelectorAll('.case').forEach((el) => {
@@ -151,17 +167,47 @@
   $('#cases').addEventListener('click', (ev) => {
     const el = ev.target.closest('.case');
     if (!el) return;
-    if (S.phase === 'lobby') { toast("Le vote n'est pas encore ouvert. Encore un instant."); return; }
-    if (S.phase !== 'voting') return;
+    if (suppressClick) { suppressClick = false; return; }
     const cid = el.dataset.id;
+    if (S.phase === 'lobby') { toast('Ce sont des exemples. Vous écrirez vos propres post-it dans un instant.'); return; }
+    if (S.phase === 'ideas') { const c = S.cases.find((x) => x.id === cid); if (c) openPostit(c); return; }
+    if (S.phase !== 'voting') return;
     if (ballot.includes(cid)) { updateBallot(ballot.filter((x) => x !== cid)); return; }
     if (ballot.length >= S.requiredChoices) {
-      toast('Vos 3 choix sont faits. Retirez-en un pour en ajouter un autre.');
+      toast(`Vos ${S.requiredChoices} choix sont faits. Retirez-en un pour en ajouter un autre.`);
       $('#slots').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 });
       return;
     }
     updateBallot([...ballot, cid]);
     if (navigator.vibrate) navigator.vibrate(8);
+  });
+
+  // ---------- Mes post-it ----------
+  function renderMine() {
+    const box = $('#mine');
+    box.hidden = S.phase !== 'ideas';
+    if (box.hidden) return;
+    const mine = S.cases.filter((c) => c.source !== 'prep' && c.authorId === me.id);
+    $('#mine-count').textContent = mine.length ? `${mine.length} collé${mine.length > 1 ? 's' : ''}` : '';
+    const sig = mine.map((c) => [c.id, c.title, c.desc, c.merged].join('~')).join('|');
+    if (sig === mineSig) return;
+    mineSig = sig;
+    $('#my-postits').innerHTML = mine.length ? mine.map((c, i) => `
+      <div class="postit t${i % 3}" data-id="${c.id}">
+        <span class="postit-t">${esc(c.title)}</span>
+        ${c.desc ? `<span class="postit-d">${esc(c.desc)}</span>` : ''}
+        ${c.merged > 1 ? '<span class="postit-m">Regroupé avec d\'autres</span>' : c.source === 'participant' ? '<button type="button" class="postit-x" aria-label="Retirer ce post-it">×</button>' : ''}
+      </div>`).join('')
+      : '<p class="postit-empty">Aucun post-it pour l\'instant. Écrivez le premier.</p>';
+  }
+  $('#my-postits').addEventListener('click', async (ev) => {
+    const x = ev.target.closest('.postit-x');
+    if (!x) return;
+    x.disabled = true;
+    try {
+      await api(`/s/${code}/me/cases/${x.closest('.postit').dataset.id}`, { method: 'DELETE', token: token() });
+      await refresh();
+    } catch (e) { toast(e.message === 'Failed to fetch' ? 'Connexion impossible, réessayez dans un instant.' : e.message); x.disabled = false; }
   });
 
   // ---------- Top 3 ----------
@@ -172,7 +218,9 @@
     const n = S.requiredChoices;
     const left = n - ballot.length;
     $('#top3-hint').textContent = ballot.length === 0
-      ? 'Touchez les cas ci-dessous, du plus prioritaire au moins prioritaire.'
+      ? (matchMedia('(pointer: coarse)').matches
+        ? 'Maintenez un post-it appuyé et glissez-le dans une case, ou touchez-le.'
+        : 'Glissez les post-it dans les cases, ou cliquez simplement dessus.')
       : left > 0 ? `Encore ${left} choix.` : "C'est enregistré. Vous pouvez modifier votre classement jusqu'à la clôture.";
 
     const slots = $('#slots');
@@ -195,7 +243,7 @@
               <button type="button" class="ic" data-act="rm" aria-label="Retirer">×</button>
             </span></li>`);
         } else {
-          items.push(`<li class="slot empty" data-key="empty-${i}"><span class="slot-n">${i + 1}</span><span class="slot-title">${i === ballot.length ? 'Touchez un cas ci-dessous' : ''}</span></li>`);
+          items.push(`<li class="slot empty" data-key="empty-${i}" data-index="${i}"><span class="slot-n">${i + 1}</span><span class="slot-title">${i === ballot.length ? 'Déposez un post-it ici' : ''}</span></li>`);
         }
       }
       slots.innerHTML = items.join('');
@@ -205,7 +253,7 @@
   function renderProgress() {
     const n = S.requiredChoices;
     const dots = Array.from({ length: n }, (_, i) => `<span class="dot${i < ballot.length ? ' on' : ''}"></span>`).join('');
-    const label = S.phase !== 'voting' ? (S.phase === 'lobby' ? 'En attente du vote' : '')
+    const label = S.phase !== 'voting' ? ''
       : saveState === 'saving' ? 'Enregistrement…'
       : saveState === 'offline' ? 'Hors connexion : envoi dès le retour du réseau'
       : saveState === 'closed' ? 'Vote clos'
@@ -265,6 +313,115 @@
     };
     slots.addEventListener('pointerup', end);
     slots.addEventListener('pointercancel', end);
+  })();
+
+  // Glisser un post-it de la liste vers une case de priorité.
+  // Souris : le glisser démarre dès que l'on bouge. Doigt : après un appui maintenu, pour ne pas gêner le défilement.
+  (() => {
+    const list = $('#cases');
+    let d = null;
+    let scrollRaf = 0;
+
+    const slotAt = (x, y) => {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit) return null;
+      const slot = hit.closest('#slots .slot');
+      if (slot) return { index: Number(slot.dataset.index), el: slot };
+      if (hit.closest('#top3')) return { index: ballot.length, el: null }; // ailleurs dans le bloc : à la suite
+      return null;
+    };
+    const clearTargets = () => document.querySelectorAll('#slots .drop-target').forEach((x) => x.classList.remove('drop-target'));
+
+    function activate() {
+      if (!d || d.active) return;
+      d.active = true;
+      dragging = true;
+      const r = d.el.getBoundingClientRect();
+      d.dx = d.x0 - r.left;
+      d.dy = d.y0 - r.top;
+      const g = document.createElement('div');
+      g.className = 'drag-ghost';
+      g.style.width = `${Math.min(r.width, 300)}px`;
+      g.textContent = S.cases.find((c) => c.id === d.cid)?.title || '';
+      document.body.appendChild(g);
+      d.ghost = g;
+      d.el.classList.add('drag-src');
+      document.body.classList.add('is-dragging');
+      place();
+      if (navigator.vibrate) navigator.vibrate(12);
+      autoScroll();
+    }
+    function place() {
+      d.ghost.style.transform = `translate(${d.x - Math.min(d.dx, 280)}px, ${d.y - d.dy}px) rotate(-2deg)`;
+      clearTargets();
+      const t = slotAt(d.x, d.y);
+      if (t && t.el) t.el.classList.add('drop-target');
+      $('#top3').classList.toggle('drop-over', !!t);
+    }
+    // Fait défiler la page quand le post-it approche du haut ou du bas de l'écran.
+    function autoScroll() {
+      cancelAnimationFrame(scrollRaf);
+      const step = () => {
+        if (!d || !d.active) return;
+        const edge = 90;
+        const v = d.y < edge ? -(edge - d.y) / 4 : d.y > innerHeight - edge ? (d.y - (innerHeight - edge)) / 4 : 0;
+        if (v) { scrollBy(0, v); place(); }
+        scrollRaf = requestAnimationFrame(step);
+      };
+      scrollRaf = requestAnimationFrame(step);
+    }
+    function finish(drop) {
+      if (!d) return;
+      clearTimeout(d.timer);
+      const was = d;
+      d = null;
+      cancelAnimationFrame(scrollRaf);
+      if (!was.active) return;
+      dragging = false;
+      was.ghost.remove();
+      was.el.classList.remove('drag-src');
+      document.body.classList.remove('is-dragging');
+      $('#top3').classList.remove('drop-over');
+      clearTargets();
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 400);
+      if (!drop) { slotsSig = ''; renderBallot(); return; }
+      const t = slotAt(was.x, was.y);
+      if (!t) { slotsSig = ''; renderBallot(); return; }
+      // Le post-it prend la place visée ; les suivants descendent, le dernier sort s'il n'y a plus de place.
+      const next = ballot.filter((x) => x !== was.cid);
+      next.splice(Math.min(t.index, next.length), 0, was.cid);
+      slotsSig = '';
+      updateBallot(next.slice(0, S.requiredChoices));
+      if (navigator.vibrate) navigator.vibrate(8);
+    }
+
+    list.addEventListener('pointerdown', (ev) => {
+      if (!S || S.phase !== 'voting' || ev.button > 0) return;
+      const el = ev.target.closest('.case.postit-card');
+      if (!el) return;
+      d = { el, cid: el.dataset.id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, active: false, mouse: ev.pointerType === 'mouse' };
+      if (!d.mouse) d.timer = setTimeout(activate, 260);
+    });
+    addEventListener('pointermove', (ev) => {
+      if (!d) return;
+      d.x = ev.clientX;
+      d.y = ev.clientY;
+      const dist = Math.hypot(d.x - d.x0, d.y - d.y0);
+      if (!d.active) {
+        if (d.mouse && dist > 6) activate();
+        else if (!d.mouse && dist > 10) finish(false); // le doigt défile : pas de glisser
+        return;
+      }
+      ev.preventDefault();
+      place();
+    }, { passive: false });
+    addEventListener('pointerup', () => finish(true));
+    addEventListener('pointercancel', () => finish(false));
+    // Empêche la page de défiler pendant qu'on glisse au doigt.
+    addEventListener('touchmove', (ev) => { if (d && d.active) ev.preventDefault(); }, { passive: false });
+    list.addEventListener('contextmenu', (ev) => { if (S && S.phase === 'voting') ev.preventDefault(); });
+    list.addEventListener('dragstart', (ev) => ev.preventDefault());
   })();
 
   function updateBallot(next) {
@@ -347,20 +504,31 @@
   $('#backdrop').addEventListener('click', closeSheets);
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
 
-  $('#propose-btn').addEventListener('click', () => { openSheet('#sheet-propose'); setTimeout(() => $('#pr-title').focus(), 320); });
+  // Ouvre la feuille de saisie, vide ou pré-remplie à partir d'un exemple (à adapter).
+  function openPostit(example) {
+    $('#pr-title').value = example ? example.title.slice(0, 60) : '';
+    $('#pr-desc').value = example ? (example.desc || '').slice(0, 200) : '';
+    openSheet('#sheet-propose');
+    setTimeout(() => { $('#pr-title').focus(); if (example) $('#pr-title').select(); }, 320);
+  }
+  $('#add-postit').addEventListener('click', () => openPostit(null));
   $('#propose-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const title = $('#pr-title').value.trim();
     if (!title) return;
+    const btn = $('#pr-submit');
+    btn.disabled = true;
     try {
       await api(`/s/${code}/me/cases`, { method: 'POST', token: token(), body: { title, desc: $('#pr-desc').value } });
       $('#pr-title').value = '';
       $('#pr-desc').value = '';
       closeSheets();
-      toast('Merci. Votre cas rejoint la liste commune.');
+      toast('Post-it collé. Il apparaît au grand écran.');
+      if (navigator.vibrate) navigator.vibrate(8);
+      await refresh();
     } catch (e) {
       toast(e.message === 'Failed to fetch' ? 'Connexion impossible, réessayez dans un instant.' : e.message);
-    }
+    } finally { btn.disabled = false; }
   });
 
   let meProfile = null;
